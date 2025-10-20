@@ -18,6 +18,15 @@ type Config struct {
 	WebhookTimeout time.Duration
 	WebhookRetries int
 	WebhookBackoff time.Duration
+
+	// Tencent Cloud MySQL
+	TencentSecretID      string
+	TencentSecretKey     string
+	TencentRegion        string
+	TencentEndpoint      string
+	TencentInstanceIDs   []string
+	TencentPullInterval  time.Duration
+	TencentSlowThreshold float64
 }
 
 func getEnv(k, def string) string { if v := os.Getenv(k); v != "" { return v }; return def }
@@ -40,6 +49,19 @@ func Load() Config {
 		}
 	}
 	if len(providers) == 0 { providers = []string{"local-mysql"} }
+
+	// tencent envs (allow both TENCENT_* and TENCENTCLOUD_*)
+	secretID := getFirstNonEmpty(os.Getenv("TENCENT_SECRET_ID"), os.Getenv("TENCENTCLOUD_SECRET_ID"))
+	secretKey := getFirstNonEmpty(os.Getenv("TENCENT_SECRET_KEY"), os.Getenv("TENCENTCLOUD_SECRET_KEY"))
+	region := getFirstNonEmpty(os.Getenv("TENCENT_REGION"), os.Getenv("TENCENTCLOUD_REGION"))
+	endpoint := getEnv("TENCENT_CDB_ENDPOINT", "")
+	instanceIDs := []string{}
+	if ids := os.Getenv("TENCENT_INSTANCE_IDS"); ids != "" {
+		for _, s := range strings.Split(ids, ",") {
+			if trim := strings.TrimSpace(s); trim != "" { instanceIDs = append(instanceIDs, trim) }
+		}
+	}
+
 	return Config{
 		Providers:      providers,
 		SlowLogPath:    getEnv("SLOW_LOG_PATH", "/var/lib/mysql/slow.log"),
@@ -51,5 +73,17 @@ func Load() Config {
 		WebhookTimeout: mustParseDurMs("WEBHOOK_TIMEOUT_MS", 5000),
 		WebhookRetries: mustParseInt("WEBHOOK_RETRIES", 3),
 		WebhookBackoff: mustParseDurMs("WEBHOOK_BACKOFF_MS", 500),
+		TencentSecretID:      secretID,
+		TencentSecretKey:     secretKey,
+		TencentRegion:        region,
+		TencentEndpoint:      endpoint,
+		TencentInstanceIDs:   instanceIDs,
+		TencentPullInterval:  mustParseDurSec("TENCENT_PULL_INTERVAL_SEC", 60),
+		TencentSlowThreshold: mustParseFloat("TENCENT_SLOW_THRESHOLD_SEC", 1.0),
 	}
+}
+
+func getFirstNonEmpty(vals ...string) string {
+	for _, v := range vals { if strings.TrimSpace(v) != "" { return v } }
+	return ""
 }
