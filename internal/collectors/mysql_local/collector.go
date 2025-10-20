@@ -13,7 +13,7 @@ type Collector struct {
 	Path       string
 	Poll       time.Duration
 	Logger     *log.Logger
-	useInotify bool
+	UseInotify bool
 	stopCh     chan struct{}
 }
 
@@ -22,11 +22,13 @@ func (c *Collector) Start(ctx context.Context, out chan<- model.SlowEvent) error
 	linesCh := make(chan string, 2000)
 	go func() {
 		var err error
-		if c.useInotify {
+		if c.UseInotify {
 			err = (&InotifyTailer{Path: c.Path}).Run(c.stopCh, linesCh)
-			if err != nil && c.Logger != nil { c.Logger.Printf("[WARN] inotify 失败，切换到 poll: %v", err) }
+			if err != nil && c.Logger != nil {
+				c.Logger.Printf("[WARN] inotify 失败，切换到 poll: %v", err)
+			}
 		}
-		if !c.useInotify || err != nil {
+		if !c.UseInotify || err != nil {
 			_ = (&PollTailer{Path: c.Path, Interval: c.Poll}).Run(c.stopCh, linesCh)
 		}
 		close(linesCh)
@@ -38,14 +40,18 @@ func (c *Collector) Start(ctx context.Context, out chan<- model.SlowEvent) error
 			trim := strings.TrimSpace(l)
 			if strings.HasPrefix(trim, "# Time:") {
 				if len(buffer) > 0 {
-					if ev := parseEvent(buffer); ev != nil { out <- *ev }
+					if ev := parseEvent(buffer); ev != nil {
+						out <- *ev
+					}
 					buffer = []string{}
 				}
 			}
 			buffer = append(buffer, l)
 		}
 		if len(buffer) > 0 {
-			if ev := parseEvent(buffer); ev != nil { out <- *ev }
+			if ev := parseEvent(buffer); ev != nil {
+				out <- *ev
+			}
 		}
 		close(out)
 	}()
@@ -53,6 +59,8 @@ func (c *Collector) Start(ctx context.Context, out chan<- model.SlowEvent) error
 }
 
 func (c *Collector) Stop() error {
-	if c.stopCh != nil { close(c.stopCh) }
+	if c.stopCh != nil {
+		close(c.stopCh)
+	}
 	return nil
 }

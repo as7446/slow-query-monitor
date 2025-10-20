@@ -7,14 +7,13 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"strings"
 	"time"
 
 	"stash.shangyuanlabs.com/ops/slow-query-alert/internal/model"
 )
 
 type WecomNotifier struct {
-	WebhookURLs    []string
+	WebhookURLs   []string
 	Timeout       time.Duration
 	Retries       int
 	Backoff       time.Duration
@@ -30,8 +29,12 @@ func (w *WecomNotifier) formatAlert(event model.SlowEvent) string {
 }
 
 func (w *WecomNotifier) Notify(ctx context.Context, event model.SlowEvent) error {
-	if len(w.WebhookURLs) == 0 { return nil }
-	if w.KeepSQLMaxLen > 0 && len(event.SQL) > w.KeepSQLMaxLen { event.SQL = event.SQL[:w.KeepSQLMaxLen] + "...[truncated]" }
+	if len(w.WebhookURLs) == 0 {
+		return nil
+	}
+	if w.KeepSQLMaxLen > 0 && len(event.SQL) > w.KeepSQLMaxLen {
+		event.SQL = event.SQL[:w.KeepSQLMaxLen] + "...[truncated]"
+	}
 	message := w.formatAlert(event)
 	payload := map[string]any{"msgtype": "text", "text": map[string]string{"content": message}}
 	body, _ := json.Marshal(payload)
@@ -44,14 +47,22 @@ func (w *WecomNotifier) Notify(ctx context.Context, event model.SlowEvent) error
 			resp, e := client.Do(req)
 			if e == nil && resp.StatusCode >= 200 && resp.StatusCode < 300 {
 				resp.Body.Close()
-				if w.Logger != nil { w.Logger.Printf("[INFO] webhook 发送成功: %s", url) }
+				if w.Logger != nil {
+					w.Logger.Printf("[INFO] webhook 发送成功: %s", url)
+				}
 				err = nil
 				break
 			}
-			if e != nil { err = e } else { err = fmt.Errorf("status %d", resp.StatusCode) }
+			if e != nil {
+				err = e
+			} else {
+				err = fmt.Errorf("status %d", resp.StatusCode)
+			}
 			time.Sleep(w.Backoff * time.Duration(attempt+1))
 		}
-		if err != nil && w.Logger != nil { w.Logger.Printf("[ERROR] webhook 失败: %s, err=%v", url, err) }
+		if err != nil && w.Logger != nil {
+			w.Logger.Printf("[ERROR] webhook 失败: %s, err=%v", url, err)
+		}
 	}
 	return nil
 }

@@ -18,7 +18,7 @@ func main() {
 	logger.Printf("[INFO] 启动慢查询监控: providers=%v 阈值=%.2fs dedup=%s", cfg.Providers, cfg.SlowThreshold, cfg.DedupWindow)
 
 	wecom := &alerts.WecomNotifier{
-		WebhookURLs:    cfg.WebhookURLs,
+		WebhookURLs:   cfg.WebhookURLs,
 		Timeout:       cfg.WebhookTimeout,
 		Retries:       cfg.WebhookRetries,
 		Backoff:       cfg.WebhookBackoff,
@@ -30,7 +30,7 @@ func main() {
 	collectors := []scheduler.CollectorStarter{}
 	for _, p := range cfg.Providers {
 		if p == "local-mysql" {
-			collectors = append(collectors, &mysql_local.Collector{Path: cfg.SlowLogPath, Poll: cfg.PollInterval, Logger: logger, useInotify: true})
+			collectors = append(collectors, &mysql_local.Collector{Path: cfg.SlowLogPath, Poll: cfg.PollInterval, Logger: logger, UseInotify: true})
 		}
 	}
 
